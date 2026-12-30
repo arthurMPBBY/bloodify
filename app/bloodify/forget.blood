@@ -50,6 +50,7 @@ priv fn State.songs_used(s: State, mut out: Set<u32>) {
     if q.now is .Some(e) { out.insert(e.song) }
     for ds in [s.undos.view_of(), s.redos.view_of()] { for d in ds { d.back.songs(mut out) } }
     if s.play.song is .Some(n) { out.insert(n) }
+    for f in s.friends { out.insert(f.song) }
     if s.words_of is .Some(n) { out.insert(n) }
     let many: Vec<Vec<u32>> = [q.context.clone(), s.found.songs.clone()]
     for f in s.finds { many.push(f.songs.clone()) }

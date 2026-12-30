@@ -88,7 +88,7 @@ pub fn State.side_w(s: State) -> f32 { if s.side_small || s.w - s.side_wide < PA
 /// A window as narrow as a pane beside something else: one thing at a time, and the player's most needed buttons.
 pub fn State.slim(s: State) -> bool { s.w < 860.0 }
 /// In a narrow window the queue and the lyrics take the page's place.
-pub fn State.right_alone(s: State) -> bool { s.slim() && (s.right is .Queue | .Lyrics) }
+pub fn State.right_alone(s: State) -> bool { s.slim() && (s.right is .Queue | .Lyrics | .Friends) }
 pub fn State.right_w(s: State) -> f32 { if s.right_alone() { s.w - s.side_w() } else if (s.right is .None) || (s.right is .Now) && (s.play.song is .None) || s.w - s.side_w() - s.right_wide < PAGE_LEAST { 0.0 } else { s.right_wide } }
 pub fn State.main_w(s: State) -> f32 { s.w - s.side_w() - s.right_w() }
 
@@ -233,7 +233,7 @@ pub fn State.page(s: State) -> Page {
             let n = if s.open_shelf() is .Some(x) { x.cards.len() } else { 0 }
             Page { hero: PAGE_TOP + 96.0, shelves: [size + 74.0 for _ in 0..(n + k - 1) / k] }
         }
-        .Settings => Page { hero: 1543.0 + s.folders.len().to_f32() * 40.0 }
+        .Settings => Page { hero: 1573.0 + s.folders.len().to_f32() * 40.0 }
         .List(_) => {
             let shelves: Vec<f32> = []
             if s.sees_more() { shelves.push(SEE_H) }

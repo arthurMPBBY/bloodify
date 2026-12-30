@@ -7,6 +7,7 @@ fn draw_right(mut v: ui.View<Msg>, look: Look, s: State) {
         .Queue => draw_queue(mut v, look, s)
         .Lyrics => draw_words(mut v, look, s, s.right_w(), s.main_h(), 23.0)
         .Now => draw_now(mut v, look, s, s.right_w() - 40.0)
+        .Friends => draw_friends(mut v, look, s, s.right_w())
         .None => {}
     } }
 }

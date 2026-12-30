@@ -29,6 +29,7 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
             if !s.in_panel && !s.solo.done && s.keys_for != of && s.told_for != of { s.asks.push(.TryKeys) }
             s.who = .In { name }
             s.want_words()
+            s.want_friends()
             s.guest = false
             s.no_entry = ""
             s.offline = false
@@ -48,6 +49,8 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
             s.side_here([])
             s.home = []
             s.recent = []
+            s.friends = []
+            s.no_friends = ""
             s.place = .Home
             s.back = []
             s.ahead = []
@@ -128,6 +131,14 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
             s.credits.lines = lines
             s.credits.trouble = trouble
         }
+        .Friends { friends, songs: xs, trouble } => {
+            s.no_friends = if trouble.is_empty() { "Nobody you follow shows what they play" } else { trouble.clone() }
+            // The ones from before stand when they can't be read once.
+            if trouble.is_empty() {
+                let at = [s.lib.songs.put(x.clone()) for x in xs]
+                s.friends = [Friend { song: at[f.song.to_u64()], ..f.clone() } for f in friends if f.song.to_u64() < at.len()]
+            }
+        }
         .Made { ticket, marks, made } => {
             let names: Map<str, str> = Map.new()
             for (ours, theirs) in marks { names.insert(ours.clone(), theirs.clone()) }
@@ -162,6 +173,7 @@ priv fn State.learn(mut s: State, move n: News, mut cmds: ui.Cmds<Msg>) {
         .Pretend => {
             let p = pretend_state()
             s.lib = p.lib
+            s.friends = []
             s.finds = []
             s.shelf_of = 0
             s.home = p.home

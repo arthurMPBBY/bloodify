@@ -1,0 +1,45 @@
+/// The panel on the right as what the person's friends listen to.
+namespace bloodify
+
+/// "now", "5 min", "3 h", "2 d"
+pub fn since(ms: i64, today_ms: i64) -> str {
+    let m = std.num.max(today_ms - ms, 0) / 60_000
+    if m < 1 { "now" } else if m < 60 { "$m min" } else if m < 1440 { "${m / 60} h" } else { "${m / 1440} d" }
+}
+
+fn draw_friends(mut v: ui.View<Msg>, look: Look, s: State, w: f32) {
+    v.col("friends", ui.Box { h: .Fill, pad: ui.Insets { left: 20.0, top: 10.0, right: 12.0, bottom: 0.0 } }) { v =>
+        v.row("head", ui.Box { h: px(44.0), align: .Center }) { v =>
+            line(mut v, "t", "Friends", .Fill, type_of(16.0, HALF, TEXT))
+            icon(mut v, s.way(), "x", "xmark", "Close the panel", 32.0, 12.0, DIM, .Show(.Friends))
+        }
+        let quiet: str = if !(s.who is .In { .. }) { "Sign in to Spotify to see your friends" } else if s.friends.is_empty() { s.no_friends.clone() } else { "" }
+        if s.friends.is_empty() {
+            v.col("none", ui.Box { h: .Fill, align: .Center, justify: .Center }) { v =>
+                if quiet.is_empty() { spinner(mut v, "s", 40.0, ink(BLOOD)) } else { v.text("t", quiet, v.style(ui.Style { color: .Some(ink(FAINT)), font: ui.Font.aligned(15.0, MEDIUM, .Center) })) }
+            }
+            return
+        }
+        v.scroll("all", ui.Box { h: .Fill, gap: 4.0, pad: ui.Insets { left: 0.0, top: 4.0, right: 8.0, bottom: 24.0 } }) { v =>
+            for i in 0..s.friends.len() { draw_friend(mut v, look, s, i, w - 40.0) }
+        }
+    }
+}
+
+priv fn draw_friend(mut v: ui.View<Msg>, look: Look, s: State, i: u64, w: f32) {
+    let f = s.friends[i]
+    let song = s.lib.songs.get(f.song)
+    // Beside the picture.
+    let room = w - 46.0 - 12.0
+    v.row_ix(i, ui.Box { h: px(76.0), gap: 12.0, align: .Center }) { v =>
+        cover(mut v, look, "c", f.picture, f.name, 46.0, 23.0)
+        v.col("w", ui.Box { w: px(room), gap: 0.0 }) { v =>
+            v.row("n", ui.Box { h: px(23.0), gap: 8.0, align: .Center }) { v =>
+                line(mut v, "t", f.name, .Fill, type_of(15.5, HALF, TEXT))
+                if f.playing { symbol(mut v, s.way(), "p", "speaker.wave.2.fill", 18.0, 12.0, 2, ink(BLOOD)) } else { word(mut v, "a", since(f.at_ms, s.today_ms), type_of(13.0, REGULAR, FAINT)) }
+            }
+            v.col("s", ui.Box { w: .Hug, max_w: room }) { v => words_button(mut v, "t", song.name, type_of(14.5, REGULAR, if s.play.song == .Some(f.song) { BRIGHT } else { 0xd9cfd0 }), .PlaySong(f.song)) }
+            artists(mut v, "b", song, type_of(13.5, REGULAR, DIM), room)
+        }
+    }
+}

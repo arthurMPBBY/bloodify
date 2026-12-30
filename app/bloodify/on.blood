@@ -21,7 +21,7 @@ pub fn State.shelve(mut s: State) {
 priv fn State.happen(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) {
     // Behind the page that asks for a sign-in nothing opens, by key or menu.
     if (s.who is .Out | .Waiting) && (m is .Go(_) | .NewList | .Palette | .Stage(_) | .Show(_) | .Equalizer | .FilterOpen | .AddFolder | .Toggle | .Next | .Previous) { return }
-    if !(m is .Tick | .Nothing | .Moved | .Quiet | .Scroll(_) | .SideScroll(_) | .RightScroll(_) | .WordsScroll { .. } | .WordsFollow(_) | .RollEnd(_) | .Hush(_) | .DragTo { .. } | .RowOver(_) | .DragRoll | .TipOver { .. } | .TipOut(_) | .TipNow(_) | .TipCold(_) | .EdgeOver(_)) {
+    if !(m is .Tick | .Nothing | .Moved | .Quiet | .Scroll(_) | .SideScroll(_) | .RightScroll(_) | .WordsScroll { .. } | .WordsFollow(_) | .RollEnd(_) | .Hush(_) | .DragTo { .. } | .RowOver(_) | .DragRoll | .TipOver { .. } | .TipOut(_) | .TipNow(_) | .TipCold(_) | .EdgeOver(_) | .FriendsAgain) {
         s.stirs += 1
         // Whatever is done, the name of the button has been read; one that was still to show doesn't.
         if !s.tip.label.is_empty() {
@@ -220,8 +220,10 @@ priv fn State.happen(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) {
             s.right_scroll = 0.0
             s.words_off = .None
             s.want_words()
+            s.want_friends()
             s.scroll_to(s.off())
         }
+        .FriendsAgain => s.want_friends()
         .Stage(on) => {
             s.stage = on
             s.stage_settings = false
@@ -838,6 +840,9 @@ priv fn State.play_list(mut s: State, uri: str, at: Option<u64>, mixed: bool, mu
         if at is .None && !s.lib.songs.get(e.song).blocked.is_empty() { s.skip(true, mut cmds) } else { s.start(e, mut cmds) }
     }
 }
+
+/// Asked for when their panel opens, and again while it is open.
+pub fn State.want_friends(mut s: State) { if s.right is .Friends && s.who is .In { .. } { s.asks.push(.Friends) } }
 
 pub fn State.want_words(mut s: State) {
     if !(s.right is .Lyrics | .Now) && !(s.stage && s.stage_words) { return }

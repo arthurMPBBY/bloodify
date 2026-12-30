@@ -170,6 +170,7 @@ fn draw_top(mut v: ui.View<Msg>, look: Look, s: State, off: f32, light: ui.Color
                 v.text("t", "Offline", v.style(type_of(14.0, HALF, BRIGHT)))
             }
         }
+        if !s.slim() { switch(mut v, s.way(), "friends", "person.2", "Friends", lamp(s.right is .Friends), 32.0, 15.0, .Show(.Friends)) }
         icon(mut v, s.way(), "cmd", "command", "Commands", 32.0, 13.0, DIM, .Palette)
     }
     v.on_input { move e => match e.kind {

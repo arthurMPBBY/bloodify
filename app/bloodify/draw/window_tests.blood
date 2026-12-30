@@ -355,7 +355,7 @@ test "in the panel only keys that work there are named; the app names them all" 
     let app = State {}
     let panel = State { in_panel: true }
     let named = [h.keys.clone() for h in commands(panel) if !h.keys.is_empty()]
-    assert named == ["Space", "V", "⌘→", "⌘←", "S", "R", "P", "L", "Q", "E", "/", "M", "⌘Z", "⌃⌘F", "?"]
+    assert named == ["Space", "V", "⌘→", "⌘←", "S", "R", "P", "L", "Q", "F", "E", "/", "M", "⌘Z", "⌃⌘F", "?"]
     // The commands themselves are all there.
     assert commands(panel).len() == commands(app).len() && [h.label.clone() for h in commands(panel)] == [h.label.clone() for h in commands(app)]
     for label in ["New playlist", "Back", "Forward", "Settings"] { assert panel.key_here(key_of(label)).is_empty() && !app.key_here(key_of(label)).is_empty() }
@@ -454,8 +454,8 @@ test "the strip around the search field moves the window, the field doesn't" {
     assert r.s.asking && r.s.wishes.is_empty()
     on(mut r.s, .Close, mut ui.Cmds.new<Msg>())
     r.w.invalidate()
-    r.turn(look, .Move { x: x + 120.0 + r.s.ask_w(), y: 28.0 })
-    r.turn(look, .Down { x: x + 120.0 + r.s.ask_w(), y: 28.0 })
+    r.turn(look, .Move { x: x + (r.s.main_w() + r.s.ask_w()) * 0.5 + 6.0, y: 28.0 })
+    r.turn(look, .Down { x: x + (r.s.main_w() + r.s.ask_w()) * 0.5 + 6.0, y: 28.0 })
     assert r.s.wishes.any({ w => w is .DragWindow })
 }
 
@@ -881,4 +881,23 @@ test "the person's own playlist has no radio in its menu" {
     on(mut s, .RightClick { on: .Card("spotify:playlist:p0"), x: 500.0, y: 300.0 }, mut cmds)
     assert s.menu is .Some(m) && m.items.any({ c => c.label == "Add to your library" || c.label == "Edit details" })
     assert s.menu is .Some(m) && !m.items.any({ c => c.label == "Start a radio" })
+}
+
+test "the friends are asked for when their panel opens, stay when they can't be read, and are not forgotten" {
+    let s = pretend_state()
+    let cmds = ui.Cmds.new<Msg>()
+    s.asks = []
+    on(mut s, .FriendsAgain, mut cmds)
+    assert s.asks.is_empty()
+    on(mut s, .Show(.Friends), mut cmds)
+    assert s.asks.any({ a => a is .Friends })
+    s.news(.Friends { friends: [Friend { name: "Ana", picture: "", song: 0, playing: true, at_ms: 5 }], songs: [Song { uri: "spotify:track:friend", name: "Theirs" }], trouble: "" }, mut cmds)
+    assert s.friends.len() == 1 && s.lib.songs.get(s.friends[0].song).name == "Theirs"
+    s.news(.Friends { friends: [], songs: [], trouble: "No connection" }, mut cmds)
+    assert s.friends.len() == 1
+    let _ = s.forget(0)
+    assert s.lib.songs.get(s.friends[0].song).name == "Theirs"
+    assert since(0, 59_000) == "now" && since(0, 300_000) == "5 min" && since(0, 7_300_000) == "2 h" && since(0, 200_000_000) == "2 d"
+    on(mut s, .Show(.Friends), mut cmds)
+    assert s.right is .Now
 }

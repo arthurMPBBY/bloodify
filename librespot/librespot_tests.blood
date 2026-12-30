@@ -140,3 +140,12 @@ test "an artist's overview: listeners, and a life without its HTML" {
     assert o.listeners == 7_555_702 && o.banner == "https://wide"
     assert o.bio == "Rock & roll with friends.\nIt's loud."
 }
+
+test "of each friend the latest song is told, and what isn't a person with a song is passed over" {
+    let v = std.json.decode<std.json.Value>("{\"entities\":[{\"userEntity\":{\"uri\":\"spotify:user:ana\",\"activity\":{\"entityUri\":\"spotify:track:4uLU6hMCjMI75M1A2tKUQC\",\"isPlaying\":false,\"timestamp\":\"2026-12-30T10:00:00Z\"}}},{\"followEntity\":{\"uri\":\"spotify:user:ana\",\"activity\":{\"entityUri\":\"spotify:track:7ouMYWpwJ422jRcDASZB7P\",\"isPlaying\":true,\"timestamp\":\"2026-12-30T11:00:00.5Z\"}}},{\"userEntity\":{\"uri\":\"spotify:user:joao\",\"activity\":{\"entityUri\":\"spotify:track:4uLU6hMCjMI75M1A2tKUQC\",\"timestamp\":\"2026-12-30T12:00:00Z\"}}},{\"userEntity\":{\"uri\":\"spotify:artist:4uLU6hMCjMI75M1A2tKUQC\"}},{\"userEntity\":{\"uri\":\"spotify:user:mia\"}}]}") ?? .Null
+    let fs = read_friends(v)
+    assert fs.len() == 2
+    assert fs[0].user == "joao" && !fs[0].playing
+    assert fs[1].user == "ana" && fs[1].playing && fs[1].song.text() == "spotify:track:7ouMYWpwJ422jRcDASZB7P"
+    assert fs[1].at_ms - fs[0].at_ms == 0 - 3_599_500
+}

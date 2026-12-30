@@ -32,6 +32,8 @@ struct Desk {
     names: Map<str, str> = Map.new()
     jobs: Vec<Job> = []
     people: Map<str, str> = Map.new()
+    /// The friends' names and pictures.
+    faces: Map<str, librespot.Profile> = Map.new()
     /// The library's playlists that have no picture, and those of them for which one is to be made.
     bare: Vec<librespot.Shelf> = []
     to_dress: Vec<librespot.Shelf> = []
@@ -377,12 +379,12 @@ priv fn Desk.no_finding(mut d: Desk) needs { librespot.Web } {
 }
 
 /// Of several such questions only the last still matters: the others are of a search or a song that was left.
-fn only_last(x: ToLibrary) -> u64 { match x { .Ask(.Find { .. }) => 1, .Ask(.Words(_)) => 2, .Ask(.Credits(_)) => 3, _ => 0 } }
+fn only_last(x: ToLibrary) -> u64 { match x { .Ask(.Find { .. }) => 1, .Ask(.Words(_)) => 2, .Ask(.Credits(_)) => 3, .Ask(.Friends) => 4, _ => 0 } }
 
 /// What to do next: songs for the player first, then changes and questions in their order.
 priv fn Desk.pick(mut d: Desk) -> Option<ToLibrary> {
     if d.pending.is_empty() { return .None }
-    let seen: [bool; 4] = [false; 4]
+    let seen: [bool; 5] = [false; 5]
     let i = d.pending.len()
     while i > 0 {
         i -= 1
@@ -574,6 +576,27 @@ priv fn Desk.work(mut d: Desk, mut s: librespot.Session, news: std.sync.Channel<
 
 // Questions
 
+/// What the friends listen to. Their names and pictures are read once, and so are the songs.
+priv fn Desk.friends(mut d: Desk, mut s: librespot.Session) -> News needs { librespot.World } fails { librespot.Error } {
+    let all = s.friends()?
+    let new = [f.user.clone() for f in all if !d.faces.contains(f.user)]
+    if !new.is_empty() {
+        let found = s.profiles(new.clone())?
+        for i in 0..new.len() { if found[i] is .Some(p) { d.faces.insert(new[i].clone(), p.clone()) } }
+    }
+    d.learn(mut s, [f.song.text() for f in all])?
+    let friends: Vec<Friend> = []
+    let songs: Vec<Song> = []
+    for f in all {
+        let u = f.song.text()
+        let song = d.songs.get(u) ?? continue
+        let (name, picture) = if d.faces.get_view(f.user) is .Some(p) { (p.name.clone(), p.picture.clone()) } else { (f.user.clone(), "") }
+        friends.push(Friend { name, picture, song: songs.len().to_u32(), playing: f.playing, at_ms: f.at_ms })
+        songs.push(song)
+    }
+    .Friends { friends, songs, trouble: "" }
+}
+
 priv fn Desk.answer(mut d: Desk, mut s: librespot.Session, a: Ask, news: std.sync.Channel<News>) needs { librespot.World } {
     match a {
         .Library => {
@@ -627,6 +650,10 @@ priv fn Desk.answer(mut d: Desk, mut s: librespot.Session, a: Ask, news: std.syn
                 }
             } catch { e => trouble = say_error(e) }
             let _ = news.try_send(.Credits { uri: uri.clone(), lines, trouble })
+        }
+        .Friends => {
+            let out: News = try { d.friends(mut s)? } catch { e => .Friends { friends: [], songs: [], trouble: say_error(e) } }
+            let _ = news.try_send(out)
         }
         .Change { ticket, edit, songs } => d.change(mut s, ticket, edit, songs, news)
         .TakeBack { ticket, of } => d.take_back(mut s, ticket, of, news)

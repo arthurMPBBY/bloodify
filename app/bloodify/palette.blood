@@ -36,6 +36,7 @@ fn commands(s: State) -> Vec<Hit> {
         Hit { label: "Now playing", symbol: "play.square", keys: "P", msg: .Show(.Now) },
         Hit { label: "Lyrics", symbol: "quote.bubble", keys: "L", msg: .Show(.Lyrics) },
         Hit { label: "Queue", symbol: "queue", keys: "Q", msg: .Show(.Queue) },
+        Hit { label: "Friends", symbol: "person.2", keys: "F", msg: .Show(.Friends) },
         Hit { label: "Equalizer", symbol: "slider.vertical.3", keys: "E", msg: .Equalizer },
         Hit { label: "New playlist", symbol: "plus", keys: "⌘N", msg: .NewList },
         Hit { label: "Home", symbol: "house.fill", keys: "⌘1", msg: .Go(.Home) },

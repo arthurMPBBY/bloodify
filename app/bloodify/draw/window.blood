@@ -136,6 +136,7 @@ fn keys(mut v: ui.View<Msg>, s: State) {
     v.key(ch('v'), none, .Stage(!s.stage))
     v.key(ch('l'), none, if s.stage { .StageWords } else { .Show(.Lyrics) })
     v.key(ch('q'), none, .Show(.Queue))
+    v.key(ch('f'), none, .Show(.Friends))
     v.key(ch('e'), none, .Equalizer)
     if !s.stage { v.key(ch('p'), none, .Show(.Now)) }
     v.key(ch('s'), none, .Shuffle)

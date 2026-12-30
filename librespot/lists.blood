@@ -343,26 +343,8 @@ priv fn client_library(mut s: Session) -> Library needs { World } fails { Error 
 pub fn Session.people(mut s: Session, users: Vec<str>) -> Vec<str> needs { World } fails { Error } {
     let once: Vec<str> = []
     for u in users { if !once.contains(u) { once.push(u.clone()) } }
-    let asks: Vec<Ask> = []
-    for u in once {
-        let name = ""
-        std.enc.push_percent(mut name, u, .Component)
-        asks.push(Ask { path: "/user-profile-view/v3/profile/$name?playlist_limit=0&artist_limit=0", accept: "application/json", doing: "reading people's names" })
-    }
-    let bodies = try { ask_many(mut s, asks)? } catch { e => if e is .Http { .. } { [] } else { fail e } }
-    let out: Vec<str> = []
-    for u in users {
-        let name = u.clone()
-        for i in 0..bodies.len() {
-            if once[i] == u {
-                let v = std.json.Value.parse_bytes(bodies[i]) ?? .Null
-                let n = text_at(v, "name")
-                if !n.is_empty() { name = n }
-            }
-        }
-        out.push(move name)
-    }
-    out
+    let found = s.profiles(once.clone())?
+    [if found[once.find_index({ x => x == u }) ?? 0] is .Some(p) { p.name.clone() } else { u.clone() } for u in users]
 }
 
 pub struct Verse { pub ms: u64, pub words: str }

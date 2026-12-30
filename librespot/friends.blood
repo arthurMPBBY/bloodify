@@ -1,0 +1,57 @@
+/// What the people one follows listen to, for as far as they let others see it.
+namespace librespot
+
+/// A person's latest song: the one that plays there now, or the last one.
+pub struct Friend { pub user: str, pub song: Uri, pub playing: bool, pub at_ms: i64 }
+
+/// What a person calls themselves, and their picture, "" for none.
+pub struct Profile { pub name: str, pub picture: str }
+
+/// The most that are asked for.
+priv const FRIENDS: u64 = 100
+
+/// Everyone's latest song, the newest first.
+pub fn Session.friends(mut s: Session) -> Vec<Friend> needs { World } fails { Error } {
+    let doing = "reading what your friends play"
+    let body = std.bytes.of_str("{\"unused\":true,\"resultLimit\":$FRIENDS}")
+    // With the usual extras in its address it answers 404.
+    let r = ask(mut s, Ask { method: "POST", path: "/listening-activity/v1/feed", accept: "application/json", kind: "application/json", body, extras: false, doing: doing.clone() })?
+    let v = std.json.Value.parse_bytes(r) ?? .Null
+    if v.is_null() { fail .Garbled { doing, why: "it is not the JSON we expected" } }
+    read_friends(v)
+}
+
+/// Of each person only the latest song counts. What isn't a person with a song is passed over.
+priv fn read_friends(v: std.json.Value) -> Vec<Friend> {
+    let out: Vec<Friend> = []
+    for i in 0..count_at(v, "entities") {
+        for kind in ["userEntity", "followEntity"] {
+            let at = "entities/$i/$kind"
+            let who = text_at(v, "$at/uri")
+            let song = uri_at(v, "$at/activity/entityUri") ?? continue
+            if !who.starts_with("spotify:user:") || !(song.kind is .Track) { continue }
+            let f = Friend { user: who.replace("spotify:user:", ""), song, playing: flag_at(v, "$at/activity/isPlaying"), at_ms: iso_ms(text_at(v, "$at/activity/timestamp")) }
+            if out.find_index({ x => x.user == f.user }) is .Some(k) { if out[k].at_ms < f.at_ms { out[k] = f } } else { out.push(f) }
+        }
+    }
+    out.sort_by { a, b => b.at_ms.cmp(a.at_ms) }
+    out
+}
+
+/// About these people, in the order asked; `.None` for those of whom Spotify says nothing.
+pub fn Session.profiles(mut s: Session, users: Vec<str>) -> Vec<Option<Profile>> needs { World } fails { Error } {
+    let asks: Vec<Ask> = []
+    for u in users {
+        let name = ""
+        std.enc.push_percent(mut name, u, .Component)
+        asks.push(Ask { path: "/user-profile-view/v3/profile/$name?playlist_limit=0&artist_limit=0", accept: "application/json", doing: "reading people's names" })
+    }
+    let bodies = try { ask_many(mut s, asks)? } catch { e => if e is .Http { .. } { [] } else { fail e } }
+    let out: Vec<Option<Profile>> = []
+    for i in 0..users.len() {
+        let v = if i < bodies.len() { std.json.Value.parse_bytes(bodies[i]) ?? .Null } else { std.json.Value.Null }
+        let name = text_at(v, "name")
+        out.push(if name.is_empty() { .None } else { .Some(Profile { name, picture: text_at(v, "image_url") }) })
+    }
+    out
+}

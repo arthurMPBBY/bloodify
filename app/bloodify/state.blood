@@ -14,7 +14,7 @@ pub fn Place.key(p: Place) -> str {
 }
 
 @derive(Copy, Eq)
-pub enum Right { None, Queue, Lyrics, Now }
+pub enum Right { None, Queue, Lyrics, Now, Friends }
 
 /// What a press or a right click fell on.
 @derive(Eq)
@@ -109,6 +109,8 @@ pub enum Msg {
     Like(u32)
     LikeNow
     Show(Right)
+    /// What the friends listen to, once more.
+    FriendsAgain
     Stage(bool)
     StageWords
     StageSettings
@@ -307,6 +309,10 @@ pub struct Verse { pub ms: u64, pub words: str }
 @derive(bind.Pack)
 pub enum Words { None, Loading, Missing, Plain(Vec<str>), Timed(Vec<Verse>) }
 
+/// Someone the person follows, and what plays there or was the last to.
+@derive(bind.Pack)
+pub struct Friend { pub name: str, pub picture: str, pub song: u32, pub playing: bool, pub at_ms: i64 }
+
 pub enum Who {
     /// Not known yet: the app has just started.
     Asking
@@ -438,6 +444,9 @@ pub struct State {
     pub right: Right = .Now
     /// Whether the song's panel comes back when the queue or the lyrics go.
     pub panel: bool = true
+    /// What the friends listen to, and what to say when there are none.
+    pub friends: Vec<Friend> = []
+    pub no_friends: str = ""
     pub home: Vec<Shelf> = []
     pub recent: Vec<Card> = []
     pub query: str = ""
@@ -579,6 +588,7 @@ pub enum Ask {
     Radio(str)
     /// Whether Spotify gives this account song keys, when there is nothing else to do.
     TryKeys
+    Friends
     /// How much the kept songs take, after clearing them or not.
     Kept { clear: bool }
     /// In which of the person's playlists these songs are.
@@ -604,6 +614,8 @@ pub enum News {
     Found { text: str, from: u64, songs: Vec<Song>, shelves: Vec<Shelf>, more: bool, trouble: str }
     Words { uri: str, words: Words }
     Credits { uri: str, lines: Vec<CreditLine>, trouble: str }
+    /// Each names its song by the place in `songs`; `trouble` when they could not be read.
+    Friends { friends: Vec<Friend>, songs: Vec<Song>, trouble: str }
     /// The change is made. `marks` are ours and Spotify's for each new row; `made` is ours and Spotify's address of a new list.
     Made { ticket: u64, marks: Vec<(str, str)>, made: Option<(str, str)> }
     Failed { ticket: u64, why: str }

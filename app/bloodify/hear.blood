@@ -241,6 +241,19 @@ fn State.waited(mut s: State) {
     s.stand_still(.No, if s.play.at_ms > 0 { "The rest of this song isn't coming" } else { "It didn't start within $WAIT_MOST seconds" })
 }
 
+/// The DJ has gone on. Songs that the person put in line come between two of its own.
+priv fn State.dj_chose(mut s: State, song: Song, mut cmds: ui.Cmds<Msg>) {
+    let .Some(dj) = s.queue.now else { return }
+    if s.play.song != .Some(dj.song) && !s.queue.mine.is_empty() {
+        s.skip(false, mut cmds)
+        return
+    }
+    // What the library knows of a song is more than Soloist tells.
+    let n = if song.uri.is_empty() { dj.song } else if s.lib.songs.find(song.uri) is .Some(k) && !s.lib.songs.get(k).name.is_empty() { k } else { s.lib.songs.put(song.clone()) }
+    s.play = Play { song: .Some(n), on: s.play.on }
+    s.want_words()
+}
+
 pub fn State.told(mut s: State, t: Told, mut cmds: ui.Cmds<Msg>) {
     s.stirs += 1
     match t {
@@ -287,6 +300,7 @@ pub fn State.told(mut s: State, t: Told, mut cmds: ui.Cmds<Msg>) {
             s.say("Paused: the headphones are gone", .Plain, mut cmds)
         }
         .Primed => {}
+        .Dj { ticket, song } => if ticket == s.playing { s.dj_chose(song, mut cmds) }
         .Elsewhere(on) => s.play.on = on
         .Thin(on) => {
             let is = on && s.play.on

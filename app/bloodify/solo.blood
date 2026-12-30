@@ -58,6 +58,8 @@ priv linear struct Solo {
     /// The song that is passed over just now, and since when: it is told of more than once.
     passed: str = ""
     passed_at: u64 = 0
+    /// Since when the DJ has had nothing to play; 0 while it has.
+    idle_since: u64 = 0
     nth: u64 = 0
     turn: u64 = 1_000_000_000_000
 }
@@ -163,6 +165,7 @@ priv fn Solo.obey(mut p: Solo, o: Order) needs { SoloWorld } {
         }
         .Ready { ticket, uri } => p.next = .Some((ticket, uri.clone()))
         .NoNext => p.next = .None
+        .Skip => if p.begun && p.uri == THE_DJ { p.s.next() }
         .Pause => {
             p.from_ms = p.place()
             p.on = false
@@ -195,16 +198,25 @@ priv fn Solo.obey(mut p: Solo, o: Order) needs { SoloWorld } {
 /// What Soloist tells of the song.
 priv fn Solo.heard_of(mut p: Solo, n: soloist.Now, told: std.sync.Channel<Told>) needs { SoloWorld } {
     if p.uri.is_empty() || !(p.s.state() is .Ready { .. }) { return }
+    let dj = p.uri == THE_DJ
     if !p.begun {
-        if !(n.status is .Playing) || (n.uri != p.uri && n.uri == p.before) { return }
+        if !(n.status is .Playing) || (n.uri != p.uri && n.uri == p.before && !(dj && is_dj_list(n.context))) { return }
         p.begun = true
         p.real = n.uri.clone()
-        if p.from_ms > 0 { p.seek(p.from_ms) }
+        if p.from_ms > 0 && !dj { p.seek(p.from_ms) }
         if !p.on { p.s.pause() }
         let _ = told.try_send(.Started { ticket: p.ticket, ms: (std.sys.Clock.now() - p.asked) / 1_000_000 })
+        if dj { p.dj_plays(n, told) }
         return
     }
-    if !n.uri.is_empty() && (n.uri != p.real || p.is_again(n)) {
+    if dj {
+        // Whatever comes is its choice.
+        if n.uri != p.real {
+            p.real = n.uri.clone()
+            p.sought = .None
+            p.dj_plays(n, told)
+        }
+    } else if !n.uri.is_empty() && (n.uri != p.real || p.is_again(n)) {
         let t = std.sys.Clock.now()
         if n.uri == p.passed && t - p.passed_at < PASSING { return }
         if left_over(n.uri, p.queued, p.stale) {
@@ -233,13 +245,13 @@ priv fn Solo.heard_of(mut p: Solo, n: soloist.Now, told: std.sync.Channel<Told>)
         return
     }
     p.passed = ""
-    if n.status is .Idle && p.on {
+    if n.status is .Idle && p.on && !dj {
         p.over(told)
         return
     }
     // The person did that on another device.
     if (n.status is .Paused) && p.on {
-        if n.ms > 0 && n.at_ms + 1500 > n.ms { p.over(told) } else {
+        if n.ms > 0 && n.at_ms + 1500 > n.ms && !dj { p.over(told) } else {
             p.on = false
             let _ = told.try_send(.Elsewhere(false))
         }
@@ -252,6 +264,23 @@ priv fn Solo.heard_of(mut p: Solo, n: soloist.Now, told: std.sync.Channel<Told>)
     if thin != p.thin {
         p.thin = thin
         let _ = told.try_send(.Thin(thin))
+    }
+}
+
+/// Tells what the DJ has chosen. What it says between the songs has an address of its own kind, and the name of no song.
+priv fn Solo.dj_plays(p: Solo, n: soloist.Now, told: std.sync.Channel<Told>) {
+    let song = if n.uri.starts_with("spotify:track:") || n.uri.starts_with("spotify:episode:") { Song { uri: n.uri.clone(), name: n.name.clone(), by: n.by.clone(), album: n.album.clone(), cover: n.cover.clone(), ms: n.ms } } else { Song { uri: "" } }
+    let _ = told.try_send(.Dj { ticket: p.ticket, song })
+}
+
+/// Between two songs the DJ may have nothing for a moment. After this long it is over.
+priv const DJ_IDLE: u64 = 10_000_000_000
+priv fn Solo.dj_waits(mut p: Solo, told: std.sync.Channel<Told>) needs { SoloWorld } {
+    let idle = p.uri == THE_DJ && p.begun && p.on && (p.s.now().status is .Idle)
+    let t = std.sys.Clock.now()
+    if !idle { p.idle_since = 0 } else if p.idle_since == 0 { p.idle_since = t } else if t - p.idle_since > DJ_IDLE {
+        p.idle_since = 0
+        p.over(told)
     }
 }
 
@@ -328,6 +357,7 @@ priv fn Solo.look(mut p: Solo, news: std.sync.Channel<News>, told: std.sync.Chan
             .Missed(_) => {}
         }
     }
+    p.dj_waits(told)
     if !p.passed.is_empty() && std.sys.Clock.now() - p.passed_at > PASSING {
         let n = p.s.now()
         p.heard_of(n, told)

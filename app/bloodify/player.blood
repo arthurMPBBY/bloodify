@@ -337,6 +337,7 @@ priv fn Deck.obey(mut d: Deck, o: Order, ring: std.sync.Mutex<Ring>, errands: st
             if d.calm_at == 0 { d.ask(uri, errands) }
         }
         .NoNext => d.next = .None
+        .Skip => {}
         .Pause => {
             d.playing = false
             if d.speaker is .Some(s) { s.pause() }

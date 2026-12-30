@@ -666,6 +666,13 @@ priv fn State.start(mut s: State, e: Entry, mut cmds: ui.Cmds<Msg>) {
         return
     }
     let uri = song.uri.clone()
+    if uri == THE_DJ && !s.solo.on {
+        s.orders.push(.Stop)
+        s.playing = 0
+        s.play = Play { song: .Some(e.song) }
+        s.say(DJ_NEEDS, .Grave, mut cmds)
+        return
+    }
     s.ticket += 1
     s.playing = s.ticket
     s.ready = .None
@@ -677,8 +684,42 @@ priv fn State.start(mut s: State, e: Entry, mut cmds: ui.Cmds<Msg>) {
     s.prepare()
 }
 
+const DJ_NEEDS: str = "Only Soloist can play the DJ: Settings › Soloist"
+
+/// Whether the DJ chooses what plays.
+pub fn State.plays_dj(s: State) -> bool { if s.queue.now is .Some(e) { s.lib.songs.get(e.song).uri == THE_DJ } else { false } }
+
+/// Starts the DJ; when it plays already, pauses it or goes on.
+priv fn State.play_dj(mut s: State, mut cmds: ui.Cmds<Msg>) {
+    if !s.solo.on {
+        s.say(DJ_NEEDS, .Grave, mut cmds)
+        return
+    }
+    if s.plays_dj() && s.playing != 0 && s.play.trouble.is_empty() {
+        s.toggle(mut cmds)
+        return
+    }
+    let cover = ""
+    for f in s.home { for c in f.cards { if c.uri == THE_DJ { cover = c.cover.clone() } } }
+    let n = s.lib.songs.put(Song { uri: THE_DJ, name: "DJ", by: "Spotify", cover })
+    s.when_here = .None
+    s.queue.shuffle = false
+    s.queue.start(THE_DJ, "DJ", [n], .Some(0))
+    if s.queue.now is .Some(e) { s.start(e, mut cmds) }
+}
+
 /// Goes on to the next song that can be played.
 fn State.skip(mut s: State, asked: bool, mut cmds: ui.Cmds<Msg>) {
+    if s.plays_dj() {
+        if asked && s.queue.mine.is_empty() && s.playing != 0 {
+            s.orders.push(.Skip)
+            return
+        }
+    } else if s.queue.from == THE_DJ && s.queue.mine.is_empty() && s.solo.on {
+        // The person's own songs are over.
+        s.play_dj(mut cmds)
+        return
+    }
     for _ in 0..s.queue.len() + s.queue.context.len() + 1 {
         let .Some(e) = s.queue.next(asked) else {
             s.play.on = false
@@ -714,6 +755,12 @@ priv fn State.back(mut s: State, mut cmds: ui.Cmds<Msg>) {
 /// Loads what comes next, so that it can follow at once and without a gap.
 pub fn State.prepare(mut s: State) {
     if s.play.song is .None { return }
+    // Nobody knows what the DJ plays next, or when it is over.
+    if s.plays_dj() || s.queue.from == THE_DJ && s.queue.mine.is_empty() {
+        if s.ready is .Some(_) { s.orders.push(.NoNext) }
+        s.ready = .None
+        return
+    }
     s.queue.look_ahead()
     // What can't be played is passed over here already.
     while s.queue.peek(false) is .Some(e) {
@@ -764,7 +811,7 @@ pub fn State.restored(s: State) -> Option<(str, u64)> {
     if s.playing != 0 { return .None }
     let .Some(x) = s.song_now() else { return .None }
     if s.solo.on && !x.uri.starts_with("file:") { return .None }
-    if !x.blocked.is_empty() { return .None }
+    if !x.blocked.is_empty() || x.uri == THE_DJ { return .None }
     .Some((x.uri.clone(), s.play.at_ms))
 }
 
@@ -814,6 +861,10 @@ priv fn in_order(l: List, order: Vec<u32>) -> Vec<u32> { if order.is_empty() { [
 
 /// Plays a list in the order in which it shows; `at` is a row of the list itself.
 priv fn State.play_list(mut s: State, uri: str, at: Option<u64>, mixed: bool, mut cmds: ui.Cmds<Msg>) {
+    if uri == THE_DJ {
+        s.play_dj(mut cmds)
+        return
+    }
     let songs: Vec<u32> = []
     let name = ""
     let from = at
@@ -847,7 +898,7 @@ pub fn State.want_words(mut s: State) {
     s.words = .Loading
     s.words_off = .None
     let uri = s.lib.songs.get(n).uri.clone()
-    s.asks.push(.Words(uri))
+    if uri == THE_DJ { s.words = .Missing } else { s.asks.push(.Words(uri)) }
 }
 
 // The pointer
@@ -1020,8 +1071,10 @@ priv fn State.open(mut s: State, on: Spot, mut cmds: ui.Cmds<Msg>) {
             if s.lib.side[i].folder {
                 if !s.browse.open.remove(uri) { s.browse.open.insert(uri) }
                 s.browse_rev += 1
-            } else { s.go(.List(uri)) }
+            } else if uri == THE_DJ { s.play_dj(mut cmds) } else { s.go(.List(uri)) }
         }
+        // It has no songs to show.
+        .Card(uri) if uri == THE_DJ => s.play_dj(mut cmds)
         .Card(uri) => if !uri.is_empty() {
             if s.place is .Search { s.remember_search() }
             s.go(.List(uri.clone()))
@@ -1094,7 +1147,7 @@ priv fn State.right_click(mut s: State, move on: Spot, x: f32, y: f32) {
         }
     } else if !d.songs.is_empty() {
         let one = s.lib.songs.get(d.songs[0])
-        let local = one.is_local()
+        let local = !one.can_be_kept()
         let liked = s.lib.liked.contains(d.songs[0])
         if !local { items.push(Choice { label: "Add to playlist", symbol: "plus", act: .AddTo, more: true }) }
         if on is .Row(_) && s.open_list() is .Some(l) && l.can_edit && l.uri != LIKED { items.push(Choice { label: "Remove from this playlist", symbol: "minus.circle", act: .Remove, keys: "⌫" }) }
@@ -1171,7 +1224,7 @@ priv fn State.act(mut s: State, a: Act, mut cmds: ui.Cmds<Msg>) {
         }
         .Credits => if m.songs.len() > 0 {
             let song = s.lib.songs.get(m.songs[0]).to_owned()
-            if song.is_local() { return }
+            if !song.can_be_kept() { return }
             s.close_all()
             if s.credits.uri != song.uri || !s.credits.trouble.is_empty() {
                 s.credits = CreditsView { uri: song.uri.clone(), song: song.name.clone() }
@@ -1216,7 +1269,7 @@ priv fn State.act(mut s: State, a: Act, mut cmds: ui.Cmds<Msg>) {
 // The panel for playlists
 
 priv fn State.open_adder(mut s: State, which: Vec<u32>, x: f32, y: f32, mut cmds: ui.Cmds<Msg>) {
-    let real = [n for n in which if !s.lib.songs.get(n).is_local()]
+    let real = [n for n in which if s.lib.songs.get(n).can_be_kept()]
     if real.is_empty() { return }
     s.close_all()
     s.ticket += 1
@@ -1346,7 +1399,7 @@ priv fn State.add_to(mut s: State, uri: str, which: Vec<u32>, mut cmds: ui.Cmds<
     let have: Set<u32> = Set.new()
     let name = s.name_of(uri)
     if s.lib.list(uri) is .Some(l) { for r in l.rows { have.insert(r.song) } }
-    let new = [n for n in which if !have.contains(n) && !s.lib.songs.get(n).is_local()]
+    let new = [n for n in which if !have.contains(n) && s.lib.songs.get(n).can_be_kept()]
     if new.is_empty() {
         s.say(if which.len() == 1 { "Already in $name" } else { "They are all in $name already" }, .Plain, mut cmds)
         return
@@ -1356,7 +1409,7 @@ priv fn State.add_to(mut s: State, uri: str, which: Vec<u32>, mut cmds: ui.Cmds<
 }
 
 priv fn State.add_at(mut s: State, uri: str, which: Vec<u32>, before: str, mut cmds: ui.Cmds<Msg>) {
-    let rows = s.new_rows([n for n in which if !s.lib.songs.get(n).is_local()])
+    let rows = s.new_rows([n for n in which if s.lib.songs.get(n).can_be_kept()])
     if rows.is_empty() { return }
     let n = rows.len()
     s.change(.Add { list: uri.clone(), rows, before: before.clone() }, "Added ${songs(n)}", mut cmds)
@@ -1364,7 +1417,7 @@ priv fn State.add_at(mut s: State, uri: str, which: Vec<u32>, before: str, mut c
 
 /// Likes songs, or takes the like back when the first of them has it.
 priv fn State.like(mut s: State, which: Vec<u32>, mut cmds: ui.Cmds<Msg>) {
-    let real = [n for n in which if !s.lib.songs.get(n).is_local()]
+    let real = [n for n in which if s.lib.songs.get(n).can_be_kept()]
     if real.is_empty() { return }
     if s.lib.list(LIKED) is .None { s.lib.fresh(List { uri: LIKED, name: "Liked Songs", can_edit: true }) }
     if s.lib.liked.contains(real[0]) {

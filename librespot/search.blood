@@ -210,8 +210,6 @@ priv fn resolve_context(mut s: Session, uri: str, doing: str) -> Vec<Uri> needs 
 // ---- what Spotify offers by itself
 
 priv const MADE_FOR_YOU: str = "spotify:section:0JQ5DAUnp4wcj0bCb3wh3S"
-/// Spotify's DJ is no playlist that anyone else can play.
-priv const THE_DJ: str = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq"
 
 /// Discover Weekly, Release Radar, Daily Mixes and the like. If Spotify's own shelf can not be read, those of them
 /// that are in the library, and what a search by their names brings.
@@ -228,7 +226,7 @@ pub fn Session.made_for_you(mut s: Session) -> Vec<Card> needs { World } fails {
                 let n = count_at(v, items)
                 for i in 0..n {
                     let .Some(d) = dig(v, "$items/$i/content/data") else { continue }
-                    if graph_playlist(d) is .Some(c) { if c.uri.text() != THE_DJ { out.push(c) } }
+                    if graph_playlist(d) is .Some(c) { out.push(c) }
                 }
                 if n == 0 || number_at(v, "data/homeSections/sections/0/sectionItems/totalCount") <= (page + 1) * 20 { break }
             }

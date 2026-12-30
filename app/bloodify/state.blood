@@ -637,6 +637,8 @@ pub enum Told {
     Thin(bool)
     /// The song from the last time waits ready.
     Primed
+    /// The DJ plays this now. Without an address it talks.
+    Dj { ticket: u64, song: Song }
 }
 
 /// For the player. A `ticket` names one playing of a song; answers carry it.
@@ -645,6 +647,8 @@ pub enum Order {
     /// Loads the song that comes next, so that it follows without a gap.
     Ready { ticket: u64, uri: str }
     NoNext
+    /// The DJ goes on to its next song.
+    Skip
     Pause
     Resume
     Seek(u64)

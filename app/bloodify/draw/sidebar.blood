@@ -205,7 +205,7 @@ fn kind_word(x: Side) -> str {
 /// How the library is ordered and shown, to choose.
 fn draw_side_menu(mut v: ui.View<Msg>, s: State) {
     draw_behind(mut v, 0.0)
-    float(mut v, "sidemenu", std.f32.max(s.side_w() - 250.0, 10.0), s.side_top() - 4.0, 266.0, 296.0) { v =>
+    float_in(mut v, s, "sidemenu", std.f32.max(s.side_w() - 250.0, 10.0), s.side_top() - 4.0, 266.0, 296.0) { v =>
         v.col("in", ui.Box { h: .Fill, pad: ui.Insets.all(8.0) }) { v =>
             v.row("h", ui.Box { h: px(30.0), align: .Center, pad: ui.Insets.xy(10.0, 0.0) }) { v => line(mut v, "t", "Sort by", .Fill, type_of(13.0, HALF, FAINT)) }
             for i in 0..ORDERS.len() {

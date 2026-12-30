@@ -194,6 +194,8 @@ priv fn window_loop(
             if look.fade >= 1.0 { look.fade_since = 0 }
             r.invalidate(ui.app.MAIN)
         }
+        s.calm = MacWindow.still() != 0
+        s.turn_cover()
         look.covers.scale = s.scale * s.zoom
         look.k = s.scale * s.zoom
         // The window has to be there for it.

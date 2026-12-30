@@ -9,7 +9,7 @@ fn eq_y(db: f64, h: f32) -> f32 { (0.5 - (std.f64.clamp(db, -13.0, 13.0) / 26.0)
 
 /// Over the visualizer.
 fn draw_eq(mut v: ui.View<Msg>, s: State) {
-    float(mut v, "eq", s.w - EQ_W - 16.0, s.h - BAR_H - EQ_H - 14.0, EQ_W, EQ_H) { v =>
+    float_in(mut v, s, "eq", s.w - EQ_W - 16.0, s.h - BAR_H - EQ_H - 14.0, EQ_W, EQ_H) { v =>
         v.col("in", ui.Box { h: .Fill, pad: ui.Insets { left: 24.0, top: 16.0, right: 24.0, bottom: 18.0 } }) { v =>
             v.row("top", ui.Box { h: px(36.0), gap: 10.0, align: .Center }) { v =>
                 line(mut v, "t", "Equalizer", .Fill, type_of(19.0, BOLD, TEXT))
@@ -106,8 +106,11 @@ pub fn preset_name(i: u64) -> str {
 }
 
 /// A panel that floats over the rest at a place of its own.
-fn float(mut v: ui.View<Msg>, key: str, x: f32, y: f32, w: f32, h: f32, body: (mut ui.View<Msg>) -> ()) {
-    v.col(key, ui.Box { w: px(x + w), h: px(y + h), pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 }, style: v.style(ui.Style { overlay: true, blocks_input: false }) }) { v =>
+fn float(mut v: ui.View<Msg>, key: str, x: f32, y: f32, w: f32, h: f32, body: (mut ui.View<Msg>) -> ()) { float_as(mut v, ui.Style {}, key, x, y, w, h, body) }
+/// The same, coming softly. Not for one with a field: as long as nothing of it shows, no letter gets there.
+fn float_in(mut v: ui.View<Msg>, s: State, key: str, x: f32, y: f32, w: f32, h: f32, body: (mut ui.View<Msg>) -> ()) { float_as(mut v, s.softly(8.0), key, x, y, w, h, body) }
+priv fn float_as(mut v: ui.View<Msg>, st: ui.Style, key: str, x: f32, y: f32, w: f32, h: f32, body: (mut ui.View<Msg>) -> ()) {
+    v.col(key, ui.Box { w: px(x + w), h: px(y + h), pad: ui.Insets { left: x, top: y, right: 0.0, bottom: 0.0 }, style: v.style(ui.Style { overlay: true, blocks_input: false, ..st }) }) { v =>
         v.stack("panel", ui.Box { w: px(w), h: px(h), style: v.style(ui.Style { radius: 14.0, squircle: true, bg: .Some(ink(0x181213)), border_w: 1.0, border: .Some(white(0.09)), shadow_blur: 48.0, shadow_dy: 18.0, shadow_alpha: 0.6, clip_children: true }) }) { v => body(mut v) }
     }
 }

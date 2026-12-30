@@ -882,3 +882,25 @@ test "the person's own playlist has no radio in its menu" {
     assert s.menu is .Some(m) && m.items.any({ c => c.label == "Add to your library" || c.label == "Edit details" })
     assert s.menu is .Some(m) && !m.items.any({ c => c.label == "Start a radio" })
 }
+
+test "a song that comes keeps the cover before it for as long as its own is on its way" {
+    let look = a_look()
+    defer look.close()
+    let r = rig(look)
+    r.s.turn_cover()
+    let was = r.s.cover_now.clone()
+    let art = ui.key("window").child("low").child("bar").child("parts").child("now").child("art")
+    on(mut r.s, .Next, mut ui.Cmds.new<Msg>())
+    let is = if r.s.song_now() is .Some(x) { x.cover.clone() } else { "" }
+    assert !was.is_empty() && is != was
+    r.w.invalidate()
+    r.turn(look, .Tick { now_ns: 2_000_000_000 })
+    assert r.w.rect_of(art.child("was")) is .Some(_) && r.w.rect_of(art.child("now:$is")) is .None
+    r.s.turn_cover()
+    assert r.s.cover_before == was && r.s.cover_now == is
+    // Who wants no movement gets the new one at once.
+    r.s.calm = true
+    r.w.invalidate()
+    r.turn(look, .Tick { now_ns: 2_100_000_000 })
+    assert r.w.rect_of(art.child("was")) is .None && r.w.rect_of(art.child("now:$is")) is .Some(_)
+}

@@ -5,6 +5,12 @@ fn State.song_now(s: State) -> Option<view Song> from { s } {
     if s.play.song is .Some(n) { .Some(s.lib.songs.get(n)) } else { .None }
 }
 
+/// Told after each round, so that the round that brings another song still knows the cover before.
+fn State.turn_cover(mut s: State) {
+    let is = if s.song_now() is .Some(x) { x.cover.clone() } else { "" }
+    if is != s.cover_now { s.cover_before = std.mem.replace(mut s.cover_now, is) }
+}
+
 /// How far the song is, 0 to 1.
 fn State.done(s: State) -> f32 {
     if s.play.held is .Some(x) { return x }
@@ -129,18 +135,19 @@ fn draw_parts(mut v: ui.View<Msg>, look: Look, s: State, side: f32) {
             if s.song_now() is .Some(song) {
                 v.stack("art", ui.Box { w: px(56.0), h: px(56.0) }) { v =>
                     v.on_click(.Act(.Album))
-                    cover(mut v, look, "c", song.cover, song.album, 56.0, 6.0)
+                    cover_now(mut v, look, s, song, 56.0, 6.0)
                 }
-                v.col("w", ui.Box { w: .Hug, max_w: std.f32.max(side - if s.slim() { 134.0 } else { 190.0 }, 60.0) }) { v =>
+                let room = std.f32.max(side - if s.slim() { 134.0 } else { 190.0 }, 60.0)
+                v.stack("w", ui.Box { w: .Hug, max_w: room }) { v => v.col(song.uri, ui.Box { w: .Hug, max_w: room, style: v.style(ui.Style { fade_exit: !s.calm, ..s.softly(0.0) }) }) { v =>
                     words_button(mut v, "t", song.name, type_of(16.0, MEDIUM, TEXT), .Act(.Album))
                     if s.play.loading && s.play.waited >= WAIT_LONG && !song.uri.starts_with("file:") {
                         line(mut v, "b", if s.play.waited < 12 { "Waiting for Spotify…" } else { "Still waiting for Spotify…" }, .Hug, type_of(14.0, REGULAR, DIM))
                     } else if s.play.trouble.is_empty() {
-                        artists(mut v, "b", song, type_of(14.0, REGULAR, DIM), std.f32.max(side - if s.slim() { 134.0 } else { 190.0 }, 60.0))
+                        artists(mut v, "b", song, type_of(14.0, REGULAR, DIM), room)
                     } else {
                         line(mut v, "b", s.play.trouble, .Hug, type_of(14.0, REGULAR, BRIGHT))
                     }
-                }
+                } }
                 let on = if s.play.song is .Some(n) { s.lib.liked.contains(n) } else { false }
                 heart(mut v, look, s, "like", on, 36.0, 20.0, .LikeNow)
                 if !s.slim() { plus(mut v, look, s, "add", "Add to playlist", 36.0, 20.0, .Adder { songs: [s.play.song ?? 0], x: side - 60.0, y: s.h - BAR_H }) }

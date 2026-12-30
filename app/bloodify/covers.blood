@@ -100,7 +100,7 @@ pub fn Covers.steady(c: Covers, uri: str, url: str, big: bool) -> str {
     }
 }
 /// Whether each part is here in one of these sizes, or can't be had.
-priv fn Covers.has_all(c: Covers, url: str, sizes: Vec<bool>) -> bool {
+fn Covers.has_all(c: Covers, url: str, sizes: Vec<bool>) -> bool {
     for u in parts(url) {
         let here = false
         for big in sizes {

@@ -521,6 +521,11 @@ pub struct State {
     pub w: f32 = 1280.0
     pub h: f32 = 820.0
     pub focused: bool = true
+    /// The system was asked to leave movement out.
+    pub calm: bool = false
+    /// The playing song's cover, and the one it came after.
+    pub cover_now: str = ""
+    pub cover_before: str = ""
     /// The moment, for "3 days ago" and the greeting.
     pub today_ms: i64 = 0
     pub hour: u64 = 20

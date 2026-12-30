@@ -122,6 +122,19 @@ fn State.replays(s: State) -> bool {
     if s.drag is .Some(d) { !d.live } else { true }
 }
 
+/// For what comes: it fades in, and rises by `up`. The toolkit draws only for as long as that takes. What goes is gone at
+/// once, unless it is all words: the toolkit fades nothing out with its pictures.
+fn State.softly(s: State, up: f32) -> ui.Style { if s.calm { ui.Style {} } else { ui.Style { animate: true, fade_enter: true, enter_dy: up } } }
+
+/// The cover of the song that plays. The one before stays until this one is here, which then comes out over it.
+fn cover_now(mut v: ui.View<Msg>, look: Look, s: State, song: Song, size: f32, radius: f32) {
+    let was = if s.cover_now != song.cover { s.cover_now } else { s.cover_before }
+    let big = size > 64.0
+    let here = s.calm || was.is_empty() || song.cover.is_empty() || !look.covers.get(song.cover, big).is_none() || look.covers.has_all(song.cover, [big])
+    if !s.calm && !was.is_empty() { cover(mut v, look, "was", was, "", size, radius) }
+    if here { v.stack("now:${song.cover}", ui.Box { h: .Fill, style: v.style(s.softly(0.0)) }) { v => cover(mut v, look, "c", song.cover, song.album, size, radius) } }
+}
+
 fn px(n: f32) -> ui.Sizing { .Fixed { pt: n } }
 
 fn type_of(size: f32, face: u8, rgb: u32) -> ui.Style { ui.Style { color: .Some(ink(rgb)), font: ui.Font.sized(size, face) } }

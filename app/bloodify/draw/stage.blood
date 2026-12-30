@@ -69,7 +69,7 @@ fn draw_look_panel(mut v: ui.View<Msg>, s: State) {
     let x = s.looks.all[s.looks.at]
     let n = s.looks.all.len()
     let h = std.f32.min(118.0 + n.to_f32() * 40.0 + x.sliders.len().to_f32() * 46.0 + 20.0, s.h - 260.0)
-    float(mut v, "looks", s.w - 340.0 - 24.0, 24.0, 340.0, h) { v =>
+    float_in(mut v, s, "looks", s.w - 340.0 - 24.0, 24.0, 340.0, h) { v =>
         v.scroll("in", ui.Box { h: .Fill, pad: ui.Insets { left: 14.0, top: 14.0, right: 14.0, bottom: 14.0 } }) { v =>
             line(mut v, "t", "Visualizer", .Fill, type_of(17.0, BOLD, TEXT))
             gap(mut v, "g", 8.0)

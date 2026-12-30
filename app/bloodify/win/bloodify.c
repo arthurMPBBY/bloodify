@@ -650,14 +650,22 @@ int32_t bl_setup(uint64_t host) {
     return 1;
 }
 
+// The other one may have no window: it is still opening, or it was closed and its threads are coming to their end. Then it
+// is waited for, until it shows its window or is gone and we are the one.
 int32_t bl_alone(void) {
-    CreateMutexW(NULL, FALSE, L"Local\\com.awesamarth.bloodify");
-    if (GetLastError() != ERROR_ALREADY_EXISTS) return 1;
-    HWND w = FindWindowW(L"BloodUiWindowClass", L"Bloodify");
-    if (!w) return 0;
-    if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
-    SetForegroundWindow(w);
-    return 0;
+    for (ULONGLONG until = GetTickCount64() + 10000;; Sleep(50)) {
+        HANDLE m = CreateMutexW(NULL, FALSE, L"Local\\com.awesamarth.bloodify");
+        if (GetLastError() != ERROR_ALREADY_EXISTS) return 1;
+        // Ours would keep it there after the other has gone.
+        if (m) CloseHandle(m);
+        HWND w = FindWindowW(L"BloodUiWindowClass", L"Bloodify");
+        if (w) {
+            if (IsIconic(w)) ShowWindow(w, SW_RESTORE);
+            SetForegroundWindow(w);
+            return 0;
+        }
+        if (GetTickCount64() >= until) return 0;
+    }
 }
 
 // Only macOS keeps the thread meanwhile in a way that the toolkit doesn't follow by itself.

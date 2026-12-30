@@ -171,6 +171,7 @@ fn draw_top(mut v: ui.View<Msg>, look: Look, s: State, off: f32, light: ui.Color
             }
         }
         icon(mut v, s.way(), "cmd", "command", "Commands", 32.0, 13.0, DIM, .Palette)
+        icon(mut v, s.way(), "set", "gearshape.fill", "Settings", 32.0, 14.0, if s.place is .Settings { BLOOD } else { DIM }, .Go(.Settings))
     }
     v.on_input { move e => match e.kind {
         .Down { button: .Left, clicks } => .Send(.Drag(clicks == 2))

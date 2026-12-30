@@ -454,9 +454,20 @@ test "the strip around the search field moves the window, the field doesn't" {
     assert r.s.asking && r.s.wishes.is_empty()
     on(mut r.s, .Close, mut ui.Cmds.new<Msg>())
     r.w.invalidate()
-    r.turn(look, .Move { x: x + 120.0 + r.s.ask_w(), y: 28.0 })
-    r.turn(look, .Down { x: x + 120.0 + r.s.ask_w(), y: 28.0 })
+    r.turn(look, .Move { x: x + (r.s.main_w() + r.s.ask_w()) * 0.5 + 6.0, y: 28.0 })
+    r.turn(look, .Down { x: x + (r.s.main_w() + r.s.ask_w()) * 0.5 + 6.0, y: 28.0 })
     assert r.s.wishes.any({ w => w is .DragWindow })
+}
+
+test "a button in the strip opens the settings" {
+    let look = a_look()
+    defer look.close()
+    let r = rig(look)
+    let (x, y) = (r.s.side_w() + r.s.main_w() - 36.0, 28.0f32)
+    r.turn(look, .Move { x, y })
+    r.turn(look, .Down { x, y })
+    r.turn(look, .Up { x, y })
+    assert r.s.place is .Settings
 }
 
 test "a song that was started by itself or from a search names itself, a list its name" {

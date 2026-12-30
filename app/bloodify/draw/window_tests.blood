@@ -890,7 +890,13 @@ test "the DJ chooses the songs, and the person's own come between them" {
     assert s.toasts.len() == 1 && !s.plays_dj()
     s.solo.on = true
     s.queue.mine = []
+    s.queue.shuffle = true
+    s.queue.repeat = .One
     on(mut s, .Open(.Card(THE_DJ)), mut cmds)
+    // It has its own order: neither stays on from before, nor can be turned on.
+    on(mut s, .Shuffle, mut cmds)
+    on(mut s, .Repeat, mut cmds)
+    assert !s.queue.shuffle && s.queue.repeat is .Off
     assert s.plays_dj() && s.play.on && s.song_now() is .Some(x) && x.name == "DJ" && !x.can_be_kept()
     assert s.orders.any({ o => o is .Play { uri, .. } && uri == THE_DJ }) && !s.orders.any({ o => o is .Ready { .. } })
     let its = s.playing
@@ -907,18 +913,12 @@ test "the DJ chooses the songs, and the person's own come between them" {
     // What an older playing tells is nothing.
     s.told(.Dj { ticket: its + 9, song: Song { uri: "spotify:track:no", name: "No" } }, mut cmds)
     assert s.song_now() is .Some(x) && x.name == "One"
-    // It has its own order, and changes its music once for two clicks.
-    s.queue.shuffle = false
-    s.queue.repeat = .Off
-    on(mut s, .Shuffle, mut cmds)
-    on(mut s, .Repeat, mut cmds)
-    assert !s.queue.shuffle && s.queue.repeat is .Off
+    // It changes its music once for two clicks.
     s.today_ms = 1_000_000
     s.asks = []
     for _ in 0..2 { on(mut s, .ChangeDj, mut cmds) }
     assert s.asks.len() == 1 && s.asks[0] is .ChangeDj
-    // Next is the DJ's to decide, also when lists repeat.
-    s.queue.repeat = .All
+    // Next is the DJ's to decide.
     s.orders = []
     on(mut s, .Next, mut cmds)
     s.prepare()

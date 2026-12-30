@@ -1082,7 +1082,7 @@ priv fn State.open(mut s: State, on: Spot, mut cmds: ui.Cmds<Msg>) {
             if s.lib.side[i].folder {
                 if !s.browse.open.remove(uri) { s.browse.open.insert(uri) }
                 s.browse_rev += 1
-            } else if uri == THE_DJ { s.play_dj(mut cmds) } else { s.go(.List(uri)) }
+            } else { s.go(.List(uri)) }
         }
         // It has no songs to show.
         .Card(uri) if uri == THE_DJ => s.play_dj(mut cmds)

@@ -242,7 +242,7 @@ fn draw_head(mut v: ui.View<Msg>, look: Look, s: State, w: f32, l: List, early: 
                     let ms = l.ms(s.lib.songs)
                     let part = l.rows.len() < l.total
                     let songs_ = if sort is .Show { if l.total == 1 { "1 episode" } else { "${count(l.total)} episodes" } } else { songs(l.total) }
-                    let facts = if early { "" } else if l.total == 0 { "Nothing in here yet" } else if part { "$songs_, reading ${count(l.rows.len())}${if s.sorted() is .Some(_) { "; sorted when all are here" } else { "" }}" } else { "$songs_, ${length(ms)}" }
+                    let facts = if early { "" } else if l.uri == THE_DJ { "Picks the songs as it goes" } else if l.total == 0 { "Nothing in here yet" } else if part { "$songs_, reading ${count(l.rows.len())}${if s.sorted() is .Some(_) { "; sorted when all are here" } else { "" }}" } else { "$songs_, ${length(ms)}" }
                     line(mut v, "n", facts, .Fill, type_of(14.5, REGULAR, 0xb9adaf))
                 } }
             }

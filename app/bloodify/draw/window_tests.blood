@@ -921,3 +921,17 @@ test "the DJ chooses the songs, and the person's own come between them" {
     on(mut s, .Open(.Card(THE_DJ)), mut cmds)
     assert s.plays_dj() && !s.play.on
 }
+
+test "in the library one click opens the DJ's page, two play it, and leave it alone when it plays" {
+    let (s, cmds) = (pretend_state(), ui.Cmds.new<Msg>())
+    s.solo.on = true
+    s.queue.mine = []
+    let i = s.lib.side.find_index({ x => x.uri == "spotify:playlist:p0" }) ?? 0
+    s.lib.side[i].uri = THE_DJ
+    for turn in 0..2 { for clicks in 1u32..3 {
+        on(mut s, .Press { on: .Side(i), x: 100.0, y: 300.0, clicks, mods: ui.Mods {} }, mut cmds)
+        on(mut s, .LetGo { x: 100.0, y: 300.0 }, mut cmds)
+        assert s.place.key() == THE_DJ && s.plays_dj() == (turn > 0 || clicks == 2)
+        if s.plays_dj() { assert s.play.on }
+    } }
+}

@@ -203,6 +203,8 @@ priv fn State.happen(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) {
             if on { s.shuffled.insert(uri.clone()) }
             if s.queue.from == uri && s.queue.shuffle != on { s.happen(.Shuffle, mut cmds) }
         }
+        // The DJ has an order of its own.
+        .Shuffle | .Repeat if s.plays_dj() => {}
         .Shuffle => {
             s.queue.set_shuffle(!s.queue.shuffle)
             s.prepare()
@@ -704,6 +706,8 @@ priv fn State.play_dj(mut s: State, mut cmds: ui.Cmds<Msg>) {
     let n = s.lib.songs.put(Song { uri: THE_DJ, name: "DJ", by: "Spotify", cover })
     s.when_here = .None
     s.queue.shuffle = false
+    // Repeating, it would begin anew instead of playing a song in line.
+    s.queue.repeat = .Off
     s.queue.start(THE_DJ, "DJ", [n], .Some(0))
     if s.queue.now is .Some(e) { s.start(e, mut cmds) }
 }

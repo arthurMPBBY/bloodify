@@ -203,6 +203,12 @@ priv fn State.happen(mut s: State, move m: Msg, mut cmds: ui.Cmds<Msg>) {
             if on { s.shuffled.insert(uri.clone()) }
             if s.queue.from == uri && s.queue.shuffle != on { s.happen(.Shuffle, mut cmds) }
         }
+        // The DJ has an order of its own.
+        .Shuffle | .Repeat if s.plays_dj() => {}
+        .ChangeDj => if s.dj_plays_song() && s.play.on && s.today_ms - s.changed_ms > DJ_CHANGES {
+            s.changed_ms = s.today_ms
+            s.asks.push(.ChangeDj)
+        }
         .Shuffle => {
             s.queue.set_shuffle(!s.queue.shuffle)
             s.prepare()
@@ -689,6 +695,11 @@ const DJ_NEEDS: str = "Only Soloist can play the DJ: Settings › Soloist"
 /// Whether the DJ chooses what plays.
 pub fn State.plays_dj(s: State) -> bool { if s.queue.now is .Some(e) { s.lib.songs.get(e.song).uri == THE_DJ } else { false } }
 
+/// Whether a song of the DJ's plays, and it doesn't talk.
+pub fn State.dj_plays_song(s: State) -> bool { s.plays_dj() && !s.play.loading && s.song_now() is .Some(x) && x.uri != THE_DJ }
+/// It needs a moment to change, in ms: a second click meanwhile would change it twice.
+const DJ_CHANGES: i64 = 5000
+
 /// Starts the DJ; when it plays already, pauses it or goes on.
 priv fn State.play_dj(mut s: State, mut cmds: ui.Cmds<Msg>) {
     if !s.solo.on {
@@ -701,7 +712,7 @@ priv fn State.play_dj(mut s: State, mut cmds: ui.Cmds<Msg>) {
     }
     let cover = ""
     for f in s.home { for c in f.cards { if c.uri == THE_DJ { cover = c.cover.clone() } } }
-    let n = s.lib.songs.put(Song { uri: THE_DJ, name: "DJ", by: "Spotify", cover })
+    let n = s.lib.songs.put(Song { uri: THE_DJ, name: "DJ", by: "Up next", cover })
     s.when_here = .None
     s.queue.shuffle = false
     s.queue.start(THE_DJ, "DJ", [n], .Some(0))

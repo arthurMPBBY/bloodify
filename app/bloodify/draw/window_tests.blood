@@ -897,12 +897,26 @@ test "the DJ chooses the songs, and the person's own come between them" {
     s.told(.Started { ticket: its, ms: 5 }, mut cmds)
     // It talks, plays a song, and talks again.
     s.told(.Dj { ticket: its, song: Song { uri: "" } }, mut cmds)
+    s.today_ms = 500_000
+    s.asks = []
+    on(mut s, .ChangeDj, mut cmds)
+    assert !s.asks.any({ a => a is .ChangeDj })
     assert s.song_now() is .Some(x) && x.name == "DJ"
     s.told(.Dj { ticket: its, song: Song { uri: "spotify:track:one", name: "One", ms: 1000 } }, mut cmds)
     assert s.song_now() is .Some(x) && x.name == "One" && x.can_be_kept() && s.play.on && s.playing == its
     // What an older playing tells is nothing.
     s.told(.Dj { ticket: its + 9, song: Song { uri: "spotify:track:no", name: "No" } }, mut cmds)
     assert s.song_now() is .Some(x) && x.name == "One"
+    // It has its own order, and changes its music once for two clicks.
+    s.queue.shuffle = false
+    s.queue.repeat = .Off
+    on(mut s, .Shuffle, mut cmds)
+    on(mut s, .Repeat, mut cmds)
+    assert !s.queue.shuffle && s.queue.repeat is .Off
+    s.today_ms = 1_000_000
+    s.asks = []
+    for _ in 0..2 { on(mut s, .ChangeDj, mut cmds) }
+    assert s.asks.len() == 1 && s.asks[0] is .ChangeDj
     // Next is the DJ's to decide, also when lists repeat.
     s.queue.repeat = .All
     s.orders = []

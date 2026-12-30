@@ -140,3 +140,20 @@ test "an artist's overview: listeners, and a life without its HTML" {
     assert o.listeners == 7_555_702 && o.banner == "https://wide"
     assert o.bio == "Rock & roll with friends.\nIt's loud."
 }
+
+priv fn told_playing(context: str, source: str, signals: Vec<str>) -> Playing {
+    let w = proto.Writer.new()
+    w.string(2, context)
+    w.string(3, source)
+    for x in signals { w.string(33, x) }
+    read_playing(w.finish()) ?? Playing {}
+}
+
+test "the DJ changes its music only where the device says so" {
+    let session = "hm://lexicon-session-provider/context-resolve/v2/session?x=1"
+    assert told_playing(THE_DJ, "", ["other", "jump"]).dj_can_change()
+    assert told_playing("", session, ["jump"]).dj_can_change()
+    // It talks; and another list.
+    assert !told_playing(THE_DJ, session, []).dj_can_change()
+    assert !told_playing("spotify:playlist:x", "context://spotify:playlist:x", ["jump"]).dj_can_change()
+}

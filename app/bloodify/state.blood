@@ -108,6 +108,8 @@ pub enum Msg {
     Repeat
     Like(u32)
     LikeNow
+    /// The DJ is asked for other music.
+    ChangeDj
     Show(Right)
     Stage(bool)
     StageWords
@@ -512,6 +514,8 @@ pub struct State {
     pub undos: Vec<Done> = []
     pub redos: Vec<Done> = []
     pub folders: Vec<str> = []
+    /// When the DJ was last asked for other music.
+    pub changed_ms: i64 = 0
     pub ticket: u64 = 1
     /// The playing whose song is in the player, and the one that is loaded to follow it.
     pub playing: u64 = 0
@@ -579,6 +583,7 @@ pub enum Ask {
     Radio(str)
     /// Whether Spotify gives this account song keys, when there is nothing else to do.
     TryKeys
+    ChangeDj
     /// How much the kept songs take, after clearing them or not.
     Kept { clear: bool }
     /// In which of the person's playlists these songs are.

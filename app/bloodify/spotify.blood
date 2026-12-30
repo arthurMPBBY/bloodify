@@ -632,6 +632,10 @@ priv fn Desk.answer(mut d: Desk, mut s: librespot.Session, a: Ask, news: std.syn
         .TakeBack { ticket, of } => d.take_back(mut s, ticket, of, news)
         .Kept { clear } => tell_kept(clear, news)
         .TryKeys => d.trying = true
+        .ChangeDj => {
+            let why = try { if s.change_dj()? { "" } else { "The DJ can't change the music right now" } } catch { e => say_error(e) }
+            if !why.is_empty() { let _ = news.try_send(.ListFailed { uri: "", why }) }
+        }
         .Where { ticket, songs } => d.where = .Some(Search { ticket, songs: songs.clone(), left: [p.uri.text() for p in d.own] })
         .SignIn | .SignOut | .Folders(_) | .Radio(_) => {}
     }

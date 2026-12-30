@@ -23,11 +23,9 @@ pub fn Song.is_local(s: Song) -> bool { s.uri.starts_with("file:") }
 
 /// Spotify's DJ: a playlist without rows, which only Soloist can play. It chooses the songs, and tells which one plays. While
 /// it talks, and before its first song, this stands in the place of a song.
-pub const THE_DJ: str = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq"
+pub const THE_DJ: str = librespot.THE_DJ
 /// What Spotify can keep in a list: no file, and not the DJ.
 pub fn Song.can_be_kept(s: Song) -> bool { !s.is_local() && s.uri != THE_DJ }
-/// Whether Soloist's list is the DJ, or the session that it became.
-pub fn is_dj_list(uri: str) -> bool { uri == THE_DJ || uri.starts_with("hm://lexicon-session-provider/") }
 
 pub struct Songs {
     priv all: Vec<Song> = []

@@ -30,6 +30,10 @@ pub struct Playing {
     pub repeat_one: bool = false
     /// The songs that come next.
     pub next: Vec<str> = []
+    /// Where the player had its songs from: for the DJ a session of its own.
+    pub source: str = ""
+    /// Signals that it takes at this moment, which no other command has a word for.
+    pub signals: Vec<str> = []
 }
 
 /// What a device can be told.
@@ -47,6 +51,8 @@ pub enum Command {
     Queue(str)
     /// Percent.
     Volume(u32)
+    /// One of `Playing.signals`.
+    Signal(str)
 }
 
 priv struct Cluster { priv active: str = "", priv devices: Vec<Device> = [], priv playing: Option<Playing> = .None }
@@ -82,6 +88,7 @@ priv fn read_playing(b: [u8]) -> Playing fails { Error } {
         match f.n {
             1 => { p.since_ms = f.value.to_i64() },
             2 => { p.context = words(d) },
+            3 => { p.source = words(d) },
             7 => { p.song = words(deep(d, [1], DOING_DEVICES)?) },
             10 => { p.at_ms = f.value },
             11 => { p.ms = f.value },
@@ -93,6 +100,7 @@ priv fn read_playing(b: [u8]) -> Playing fails { Error } {
                 if o.n == 3 { p.repeat_one = o.value != 0 }
             },
             20 => p.next.push(words(deep(d, [1], DOING_DEVICES)?)),
+            33 => p.signals.push(words(d)),
             _ => {},
         }
     }
@@ -349,6 +357,7 @@ pub fn Session.tell_device(mut s: Session, to: str, c: Command) needs { World } 
         .Repeat { all, one } => "\"endpoint\":\"set_options\",\"repeating_context\":$all,\"repeating_track\":$one",
         .Queue(uri) => "\"endpoint\":\"add_to_queue\",\"track\":{\"uri\":${quoted(uri)}}",
         .Volume(_) => "",
+        .Signal(name) => "\"endpoint\":\"signal\",\"signal_id\":${quoted(name)}",
         .Play { context, songs, song, index, at_ms } => {
             // A list without an address must not have an empty one: librespot, for one, would look for that.
             let where = if context.is_empty() {
@@ -361,6 +370,24 @@ pub fn Session.tell_device(mut s: Session, to: str, c: Command) needs { World } 
     // librespot drops a command without these.
     let log = "\"logging_params\":{\"command_id\":\"${std.enc.hex_str(random(16)?)}\",\"device_identifier\":${quoted(s.device)},\"command_initiated_time\":${now_ms()},\"interaction_ids\":[],\"page_instance_ids\":[]}"
     steer(mut s, "POST", "/connect-state/v1/player/command/from/${s.device}/to/$to", "{\"command\":{$words,$log}}")?
+}
+
+/// Spotify's DJ, which only its own players can play.
+pub const THE_DJ: str = "spotify:playlist:37i9dQZF1EYkqdzj48dyYq"
+/// Whether a list's address is the DJ's, or that of the session that it becomes.
+pub fn is_dj_list(uri: str) -> bool { uri == THE_DJ || uri.starts_with("hm://lexicon-session-provider/") }
+
+/// Whether it is the DJ, and takes the wish for other music now. It doesn't while it talks.
+pub fn Playing.dj_can_change(p: Playing) -> bool { (is_dj_list(p.context) || is_dj_list(p.source)) && p.signals.any({ x => x == "jump" }) }
+
+/// Asks the DJ, on whatever device it plays, for other music, as the DJ button of Spotify's apps does. Answers whether it
+/// was asked: only a device that says it takes this is.
+pub fn Session.change_dj(mut s: Session) -> bool needs { World } fails { Error } {
+    let can = if s.elsewhere() is .Some(p) { p.dj_can_change() } else { false }
+    if !can { return false }
+    let to = s.live.cluster.active.clone()
+    s.tell_device(to, .Signal("jump"))?
+    true
 }
 
 /// A wish to a device is sent once: "next" twice would be two songs.

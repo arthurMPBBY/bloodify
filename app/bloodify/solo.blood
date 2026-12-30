@@ -200,7 +200,7 @@ priv fn Solo.heard_of(mut p: Solo, n: soloist.Now, told: std.sync.Channel<Told>)
     if p.uri.is_empty() || !(p.s.state() is .Ready { .. }) { return }
     let dj = p.uri == THE_DJ
     if !p.begun {
-        if !(n.status is .Playing) || (n.uri != p.uri && n.uri == p.before && !(dj && is_dj_list(n.context))) { return }
+        if !(n.status is .Playing) || (n.uri != p.uri && n.uri == p.before && !(dj && librespot.is_dj_list(n.context))) { return }
         p.begun = true
         p.real = n.uri.clone()
         if p.from_ms > 0 && !dj { p.seek(p.from_ms) }
